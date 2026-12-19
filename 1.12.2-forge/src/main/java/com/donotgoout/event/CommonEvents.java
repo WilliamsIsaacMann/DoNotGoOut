@@ -28,7 +28,7 @@ public final class CommonEvents {
 
     @SubscribeEvent
     public void onLivingUpdate(LivingUpdateEvent event) {
-        EntityLivingBase mob = event.getEntity();
+        EntityLivingBase mob = event.getEntityLiving();
         if (mob.world.isRemote || !mob.isEntityAlive()) {
             return;
         }
