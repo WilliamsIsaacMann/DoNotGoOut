@@ -1,0 +1,54 @@
+name: Do not go out. - build 1.12.2 Forge
+
+on: [push, pull_request, workflow_dispatch]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '8'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: false
+          gradle-version: '4.10.3'
+      - name: Prefer the non-rate-limited Maven Central mirror
+        run: |
+          mkdir -p "$HOME/.gradle"
+          cat > "$HOME/.gradle/init.gradle" <<'INIT'
+          def mirror = 'https://maven-central.storage-download.googleapis.com/maven2'
+          if (org.gradle.util.GradleVersion.current() >= org.gradle.util.GradleVersion.version('6.0')) {
+              beforeSettings { settings ->
+                  settings.pluginManagement.repositories.maven { name = 'MavenCentralMirror'; url = mirror }
+              }
+          }
+          allprojects { p ->
+              p.buildscript.repositories.maven { name = 'MavenCentralMirror'; url = mirror }
+              p.repositories.maven { name = 'MavenCentralMirror'; url = mirror }
+          }
+          INIT
+      - name: Build 1.12.2-forge
+        working-directory: 1.12.2-forge
+        run: ./gradlew clean build --no-daemon --stacktrace
+      - name: Verify jar
+        run: |
+          ls -la 1.12.2-forge/build/libs
+          test -s 1.12.2-forge/build/libs/donotgoout-1.12.2-forge-1.0.0.jar
+      - name: Verify JUnit tests ran
+        run: |
+          test -d 1.12.2-forge/build/test-results/test
+          grep -q '<testsuite' 1.12.2-forge/build/test-results/test/*.xml
+          grep -h '<testsuite' 1.12.2-forge/build/test-results/test/*.xml | head -5
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: donotgoout-build-1.12.2-forge
+          path: 1.12.2-forge/build/libs/*.jar
+          if-no-files-found: warn
